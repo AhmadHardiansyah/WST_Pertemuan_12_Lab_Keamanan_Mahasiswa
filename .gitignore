@@ -1,0 +1,7 @@
+.env
+.env.*
+!.env.example
+node_modules/
+bun.lockb
+dist/
+.DS_Store

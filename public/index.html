@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mini Product Service V3 — Security Lab</title>
+  <style>
+    body { font: 16px system-ui; margin: 32px auto; max-width: 760px; padding: 0 24px; color: #1e293b; }
+    h1 { color: #0f766e; } form { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0; }
+    input, button { font: inherit; padding: 10px; border: 1px solid #94a3b8; border-radius: 8px; }
+    button { background: #0f766e; color: white; cursor: pointer; }
+    li { margin: 12px 0; } .hint { color: #475569; }
+  </style>
+</head>
+<body>
+  <h1>Mini Product Service — Security Lab</h1>
+  <p class="hint">Hanya untuk localhost. Data yang ditampilkan berasal dari database latihan MySQL.</p>
+  <form id="productForm">
+    <input id="name" placeholder="Nama produk" required />
+    <input id="price" type="number" placeholder="Harga" required />
+    <button type="submit">Tambah produk</button>
+  </form>
+  <p id="message" aria-live="polite"></p>
+  <ul id="products"></ul>
+  <script>
+    const list = document.getElementById("products");
+    const message = document.getElementById("message");
+    async function refresh() {
+      const response = await fetch("/products");
+      const products = await response.json();
+      list.replaceChildren();
+      products.forEach(product => {
+        const li = document.createElement("li");
+        // Menggunakan textContent agar teks dari pengguna tidak dieksekusi sebagai HTML (mencegah XSS).
+        li.textContent = `${product.name} — Rp${product.price}`;
+        list.append(li);
+      });
+    }
+    document.getElementById("productForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const name = document.getElementById("name").value;
+      const price = Number(document.getElementById("price").value);
+      const response = await fetch("/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, price }),
+      });
+      message.textContent = response.ok ? "Produk ditambahkan" : "Periksa kembali nilai input";
+      if (response.ok) await refresh();
+    });
+    refresh().catch(() => { message.textContent = "Gagal memuat produk"; });
+  </script>
+</body>
+</html>

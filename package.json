@@ -1,0 +1,12 @@
+{
+  "name": "wst12-security-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "start": "bun src/index.ts",
+    "test": "bun test",
+    "audit": "bun audit",
+    "typecheck": "bunx tsc --noEmit"
+  }
+}
