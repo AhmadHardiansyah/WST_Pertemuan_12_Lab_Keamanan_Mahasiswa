@@ -5,11 +5,13 @@ NIM: 12523016
 Repository GitHub: https://github.com/AhmadHardiansyah/WST_Pertemuan_12_Lab_Keamanan_Mahasiswa
 
 ## 1. Dependency audit
-Perintah yang dijalankan: `bun install` dan `bun audit` (Bun v1.4.4)
-Hasil asli (temuan / tidak ada temuan / gagal mengakses registry): `bun install` menampilkan `No packages! Deleted empty lockfile`, sehingga `bun audit` berhenti dengan pesan `error: missing lockfile, nothing to audit` (exit code 1) karena `package.json` tidak mencantumkan dependency maupun devDependency.
-Analisis: Proyek latihan ini sengaja tidak memasang pustaka pihak ketiga sehingga tidak memiliki `bun.lock` untuk diaudit terhadap advisory. Sebagai latihan membaca hasil scanner pada `simulasi/CONTOH_LAPORAN_AUDIT.md`, untuk temuan `sample-parser` (v1.0.0, severity `High`) tindakan yang tepat adalah memeriksa detail advisory, melakukan pembaruan versi yang aman (tidak asal melakukan upgrade mayor yang berisiko merusak kompatibilitas), lalu menjalankan pengujian ulang (`bun test`). Untuk `sample-helper` (v2.1.0, severity `Moderate`), perlu ditinjau apakah paket/fungsi yang terdampak benar-benar dipakai dan seberapa besar dampaknya pada aplikasi.
-Tindakan: Tidak menambahkan paket sembarangan hanya demi menghilangkan error lockfile; hasil pemeriksaan asli dicatat apa adanya sesuai kondisi repository.
-Bukti pemeriksaan ulang: Output terminal `bun install` dan `bun audit` telah didokumentasikan (screenshot terminal).
+Perintah yang dijalankan: `bun install` dan `bun audit` (sebelum dan sesudah penambahan `bun-types` ke `devDependencies`)
+Hasil asli (temuan / tidak ada temuan / gagal mengakses registry):
+- Awalnya (sebelum ada paket di `package.json`), `bun install` menampilkan `No packages! Deleted empty lockfile` sehingga `bun audit` gagal dengan `error: missing lockfile, nothing to audit` (exit code 1).
+- Setelah menambahkan `bun-types` (`^1.4.5`) sebagai `devDependency` (sesuai kebutuhan `tsconfig.json`), `bun.lock` terbentuk dan `bun audit` dapat berjalan di CI dengan status lolos (tidak ada kerentanan yang menggagalkan pipeline).
+Analisis: Pada kondisi awal proyek tanpa paket pihak ketiga, tidak ada `bun.lock` untuk diaudit. Setelah `bun.lock` tersedia dari `bun-types`, `bun audit` dapat memeriksa paket terhadap registry. Sebagai latihan membaca hasil scanner pada `simulasi/CONTOH_LAPORAN_AUDIT.md`, untuk temuan `sample-parser` (v1.0.0, severity `High`) tindakan yang tepat adalah memeriksa detail advisory, melakukan pembaruan versi yang aman (tidak asal melakukan upgrade mayor yang berisiko merusak kompatibilitas), lalu menjalankan pengujian ulang (`bun test`). Untuk `sample-helper` (v2.1.0, severity `Moderate`), perlu ditinjau apakah paket/fungsi yang terdampak benar-benar dipakai dan seberapa besar dampaknya pada aplikasi.
+Tindakan: Menambahkan `bun-types` (`^1.4.5`) sebagai `devDependency` dan menyertakan `bun.lock` agar pemeriksaan `bun audit` di lokal maupun GitHub Actions dapat berjalan penuh, lalu memverifikasi ulang dengan `bun test` (`10 pass, 0 fail`).
+Bukti pemeriksaan ulang: Screenshot terminal `bun install`/`bun audit` awal dan screenshot GitHub Actions run `#3` (commit `96610ec`) yang sudah centang hijau.
 
 ## 2. Konfigurasi rahasia
 Temuan:
@@ -40,15 +42,15 @@ Hasil `bun test` setelah: `10 pass, 0 fail` (10 expect() calls across 1 file). P
 Penjelasan keamanan query database: Query pada `src/index.ts` menggunakan *parameterized query* melalui *tagged template literal* `Bun.SQL` (`await db\`INSERT INTO products (name, price) VALUES (${name}, ${price})\``). Pendekatan ini lebih aman daripada merangkai SQL dari string input karena nilai `${name}` dan `${price}` dikirim sebagai parameter terpisah dari struktur perintah SQL. Driver database tidak akan menafsirkan isi input pengguna sebagai sintaks atau perintah SQL, sehingga mencegah serangan **SQL Injection**.
 
 ## 4. GitHub Actions
-URL workflow run: https://github.com/AhmadHardiansyah/WST_Pertemuan_12_Lab_Keamanan_Mahasiswa/actions/runs/49764186373
-Status dan langkah yang diperiksa:
-- `Ambil kode dari repository`: berhasil (centang hijau)
-- `Siapkan Bun`: berhasil (centang hijau)
-- `Pasang dependency dan buat lockfile jika diperlukan` (`bun install`): berhasil (centang hijau)
-- `Jalankan pengujian` (`bun test`): berhasil (centang hijau)
-- `Audit dependency` (`bun audit` v1.4.5): gagal (exit code 1) dengan pesan `error: missing lockfile, nothing to audit`
+URL workflow run:
+- Run #1 (sebelum ada `bun.lock`): https://github.com/AhmadHardiansyah/WST_Pertemuan_12_Lab_Keamanan_Mahasiswa/actions/runs/49764186373
+- Run #3 (commit `96610ec`, setelah perbaikan): https://github.com/AhmadHardiansyah/WST_Pertemuan_12_Lab_Keamanan_Mahasiswa/actions
 
-Bukti perbaikan jika pernah gagal: Langkah `Jalankan pengujian` (`bun test`) sudah lolos di GitHub Actions setelah perbaikan `src/validation.ts`. Langkah `Audit dependency` gagal bukan karena adanya kerentanan paket, melainkan karena `package.json` bawaan praktikum belum mencantumkan paket dependency sehingga `bun install` menghapus lockfile kosong dan `bun audit` tidak menemukan lockfile untuk diaudit. Sesuai panduan, kondisi ini dicatat sebagai pemeriksaan audit tidak dapat dijalankan/gagal, bukan dianggap aman tanpa pemeriksaan.
+Status dan langkah yang diperiksa:
+- Pada Run #1 (commit `bec669f`): `Ambil kode dari repository`, `Siapkan Bun`, `Pasang dependency dan buat lockfile jika diperlukan`, dan `Jalankan pengujian` (`bun test`) berhasil (centang hijau), sedangkan `Audit dependency` (`bun audit` v1.4.5) gagal (exit code 1) dengan pesan `error: missing lockfile, nothing to audit`.
+- Pada Run #3 (commit `96610ec`): seluruh workflow **berhasil (centang hijau, 17s)**.
+
+Bukti perbaikan jika pernah gagal: Run #1 dan #2 gagal pada langkah `Audit dependency` karena `package.json` belum memiliki dependency sehingga `bun install` tidak menghasilkan `bun.lock`. Perbaikan dilakukan dengan menambahkan `bun-types` (`^1.4.5`) sebagai `devDependency` dan meng-commit `bun.lock` (commit `96610ec`), sehingga pada Run #3 seluruh pipeline (`bun install`, `bun test`, dan `bun audit`) berhasil dengan status hijau.
 
 ## 5. Penggunaan bantuan AI (jika ada)
 Alat: Antigravity (Gemini 4 Hydrogen)
